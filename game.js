@@ -206,7 +206,7 @@ var KITTEN_COLORS = ['#ffffff', '#b8b8c8', '#3b3b46', '#f6d7a7', '#d9a066', '#8e
                      '#c1e1c1', '#e8c1f0', '#ffd166', '#a7c7e7', '#f2b8a2'];
 function makeKitten(wx, color, idx) {
   return { wx: wx, y: GROUND, vy: 0, hp: C.kitten.hp, cd: rand(0, 0.5), color: color,
-           lunge: 0, lungeVx: 0, wob: rand(0, 6.28), idx: idx, alive: true, hop: 0 };
+           lunge: 0, lungeVx: 0, wob: rand(0, 6.28), idx: idx, alive: true, hop: 0, grace: 0 };
 }
 function makeMonster(type, wx) {
   var m = { type: type, wx: wx, y: GROUND, vy: 0, t: 0, cd: rand(0.4, 1.2), hurt: 0, alive: true,
@@ -456,6 +456,7 @@ function updateKittens(dt) {
     var k = list[i];
     k.wob += dt * 6;
     k.cd = Math.max(0, k.cd - dt);
+    if (k.grace > 0) k.grace -= dt;
     var target = f.wx - C.kitten.spacing * (i + 1) * 0.9;
     if (G.armyMode === 'rally') target = f.wx - 40 - (i % 4) * 26 - Math.floor(i / 4) * 18;
     if (k.lunge > 0) {
@@ -501,7 +502,7 @@ function updateKittens(dt) {
     // enemies kill kittens
     for (var q = 0; q < G.monsters.length; q++) {
       var mm = G.monsters[q];
-      if (Math.abs(mm.wx - k.wx) < mm.r + 14 && mm.cd <= 0 && mm.type !== 'hawk') {
+      if (Math.abs(mm.wx - k.wx) < mm.r + 14 && mm.cd <= 0 && mm.type !== 'hawk' && k.grace <= 0) {
         mm.cd = 2.0;
         killKitten(k, 'hit');
         break;
@@ -611,6 +612,7 @@ function updateFemales(dt) {
 function addKitten(color) {
   if (G.kittens.length >= C.kitten.max) { gainPower(1); return; }
   var k = makeKitten(G.father.wx - 60, color, G.kittens.length);
+  k.grace = 2.5;
   G.kittens.push(k);
   G.stats.born++;
 }
