@@ -59,8 +59,9 @@ var stage = document.getElementById('stage');
 function fit() {
   var vw = window.innerWidth, vh = window.innerHeight;
   var s = Math.min(vw / W, vh / H);
-  stage.style.width = (W * s) + 'px';
-  stage.style.height = (H * s) + 'px';
+  stage.style.width = W + 'px';
+  stage.style.height = H + 'px';
+  stage.style.transform = 'scale(' + s + ')';
   var portrait = vh > vw && vw < 900;
   document.getElementById('rotate').classList.toggle('hidden', !portrait);
 }
@@ -1175,8 +1176,19 @@ function togglePause() {
   else if (G.mode === 'pause') { G.mode = 'play'; el('scrPause').classList.add('hidden'); }
 }
 
+function showFatal(e) {
+  var msg = 'خطأ: ' + (e && e.message ? e.message : e);
+  try { el('tTip').textContent = msg; el('tTip').style.color = '#ff9a9a'; } catch (x) {}
+  try { console.error(e); } catch (x) {}
+}
+function startSafely() {
+  if (G && (G.mode === 'play' || G.mode === 'pause')) return;
+  try { startGame(save.level || 1, 0); } catch (e) { showFatal(e); }
+}
 function wireUI() {
-  el('btnStart').addEventListener('click', function () { startGame(save.level || 1, 0); });
+  el('btnStart').addEventListener('click', startSafely);
+  el('btnStart').addEventListener('pointerup', startSafely);
+  el('btnStart').addEventListener('touchend', startSafely);
   el('btnNext').addEventListener('click', function () {
     if (G.level >= LEVELS.length) { save.level = 1; writeSave(); startGame(1, 0); }
     else { save.level = G.level + 1; writeSave(); startGame(G.level + 1, G.father.power); }
@@ -1193,11 +1205,21 @@ function wireUI() {
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && G && G.mode === 'play') togglePause();
+    if (!document.hidden) { lastT = 0; audioOn(); }
   });
+  window.addEventListener('pointerdown', function () { audioOn(); }, { passive: true });
+  // watchdog: if the render loop ever dies, bring it back
+  var lastFrame = performance.now();
+  setInterval(function () {
+    if (performance.now() - lastFrameAt > 1200) {
+      lastT = 0;
+      try { requestAnimationFrame(loop); } catch (e) {}
+    }
+  }, 700);
 }
 
 // ---------------------------------------------------------------- loop
-var lastT = 0, timeScale = 1;
+var lastT = 0, timeScale = 1, lastFrameAt = 0;
 function loop(now) {
   if (!lastT) lastT = now;
   var dt = Math.min(0.05, (now - lastT) / 1000);
@@ -1208,6 +1230,7 @@ function loop(now) {
     else updateParticles(dt);
   }
   render();
+  lastFrameAt = performance.now();
   requestAnimationFrame(loop);
 }
 
