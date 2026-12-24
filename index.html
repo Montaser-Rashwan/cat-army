@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%238ed1e8'/%3E%3Ccircle cx='32' cy='36' r='17' fill='%23e8933c'/%3E%3Cpath d='M18 24l6 10-12-2z' fill='%23e8933c'/%3E%3Cpath d='M46 24l-6 10 12-2z' fill='%23e8933c'/%3E%3Ccircle cx='26' cy='34' r='2.6' fill='%232b2118'/%3E%3Ccircle cx='38' cy='34' r='2.6' fill='%232b2118'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#123">
+<title>جيش القطط</title>
+<meta name="description" content="لعبة جيش القطط: قط بيكبر بأولاده، جيشه بيهجم لوحده، وكل قطة بتموت بتقوّيه.">
+<meta name="author" content="Montaser Rashwan">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b1622;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;color:#fff;user-select:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:1280px;height:720px;transform-origin:center center}
+canvas{display:block;width:100%;height:100%;background:#8ecae6}
+#ui{position:absolute;inset:0;pointer-events:none}
+#ui button{pointer-events:auto;font-family:inherit;cursor:pointer;border:0}
+.icons{position:absolute;top:14px;left:14px;display:flex;gap:8px}
+.icon{width:46px;height:46px;border-radius:12px;background:rgba(12,28,42,.55);color:#fff;font-size:19px;
+  font-weight:700;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+.icon:active{transform:scale(.94)}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;background:rgba(8,20,32,.82);padding:26px;text-align:center;pointer-events:auto}
+.hidden{display:none!important}
+.screen h1{font-size:62px;letter-spacing:-1px;line-height:1.1;text-shadow:0 4px 0 rgba(0,0,0,.35)}
+.screen h2{font-size:44px}
+.screen p{font-size:22px;line-height:1.6;color:#dbe9f4;max-width:760px}
+.screen .big{font-size:26px;color:#ffd166;font-weight:700}
+.screen .hint{font-size:19px;color:#9fb6c8;line-height:1.9}
+.screen .stats{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+.screen .stat{background:rgba(255,255,255,.08);border-radius:14px;padding:12px 20px;min-width:120px}
+.screen .stat b{display:block;font-size:30px;color:#ffd166}
+.screen .stat span{font-size:15px;color:#b9cbd9}
+.btn{background:#ffd166;color:#20160a;font-size:26px;font-weight:800;padding:16px 46px;border-radius:18px;
+  box-shadow:0 6px 0 #c79a2e}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #c79a2e}
+#rotate{background:#0b1622}
+#rotate div{font-size:30px;line-height:1.8}
+#rotate span{display:block;font-size:20px;color:#9fb6c8}
+.cats{font-size:44px;letter-spacing:8px}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="ui">
+    <div class="icons">
+      <button id="btnPause" class="icon" aria-label="pause">II</button>
+      <button id="btnSound" class="icon" aria-label="sound">&#9834;</button>
+      <button id="btnLang" class="icon" aria-label="language">EN</button>
+    </div>
+
+    <div id="scrStart" class="screen">
+      <div class="cats">&#128049;</div>
+      <h1 id="tTitle">جيش القطط</h1>
+      <p id="tSub">قط بيكبر بأولاده: كل قطة صغيرة بتموت، هو بيبقى أكبر وأقوى.</p>
+      <p class="hint" id="tHow">دوسة = نطة &nbsp;·&nbsp; اسحب لتحت في الهوا = انقضاض &nbsp;·&nbsp; اسحب لفوق واستمر = زئير، الجيش يلتم</p>
+      <button id="btnStart" class="btn">ابدأ</button>
+      <p class="hint" id="tTip">الأب بيجري لوحده، والجيش بيهجم لوحده. إنت اللي بتقرر امتى تفتحه وامتى تلمّه.</p>
+    </div>
+
+    <div id="scrClear" class="screen hidden">
+      <h2 id="cTitle">المستوى خلص</h2>
+      <div class="stats">
+        <div class="stat"><b id="cBorn">0</b><span id="cBornL">قطط اتولدت</span></div>
+        <div class="stat"><b id="cLost">0</b><span id="cLostL">قطط ضاعت</span></div>
+        <div class="stat"><b id="cPow">0</b><span id="cPowL">قوة الأب</span></div>
+        <div class="stat"><b id="cTime">0</b><span id="cTimeL">ثانية</span></div>
+      </div>
+      <button id="btnNext" class="btn">المستوى اللي بعده</button>
+    </div>
+
+    <div id="scrOver" class="screen hidden">
+      <h2 id="oTitle">الأب تعب</h2>
+      <p id="oSub">مش موت، هو بس محتاج نفس. هترجع من آخر نقطة عند أنثى.</p>
+      <button id="btnRetry" class="btn">كمّل من النقطة</button>
+    </div>
+
+    <div id="scrPause" class="screen hidden">
+      <h2 id="pTitle">وقفة</h2>
+      <button id="btnResume" class="btn">كمّل</button>
+      <p class="hint" id="pBest">أفضل نتيجة</p>
+    </div>
+
+    <div id="rotate" class="screen hidden">
+      <div id="rTitle">لف الموبايل<div><span id="rSub">Rotate your phone</span></div></div>
+    </div>
+  </div>
+</div></div>
+<script src="game.js"></script>
+</body>
+</html>
