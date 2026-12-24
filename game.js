@@ -206,7 +206,7 @@ var KITTEN_COLORS = ['#ffffff', '#b8b8c8', '#3b3b46', '#f6d7a7', '#d9a066', '#8e
                      '#c1e1c1', '#e8c1f0', '#ffd166', '#a7c7e7', '#f2b8a2'];
 function makeKitten(wx, color, idx) {
   return { wx: wx, y: GROUND, vy: 0, hp: C.kitten.hp, cd: rand(0, 0.5), color: color,
-           lunge: 0, lungeVx: 0, wob: rand(0, 6.28), idx: idx, alive: true, hopT: rand(0, 1) };
+           lunge: 0, lungeVx: 0, wob: rand(0, 6.28), idx: idx, alive: true, hop: 0 };
 }
 function makeMonster(type, wx) {
   var m = { type: type, wx: wx, y: GROUND, vy: 0, t: 0, cd: rand(0.4, 1.2), hurt: 0, alive: true,
@@ -487,16 +487,22 @@ function updateKittens(dt) {
         }
       }
     }
-    // spikes
+    // spikes: kittens hop over them
+    var hopNow = false;
     for (var sp2 = 0; sp2 < G.spikes.length; sp2++) {
       var s2 = G.spikes[sp2];
-      if (Math.abs(s2.wx - k.wx) < s2.w / 2 + 6) { killKitten(k, 'spike'); break; }
+      if (Math.abs(s2.wx - k.wx) < s2.w / 2 + 48) hopNow = true;
+    }
+    if (hopNow && k.hop <= 0) k.hop = 0.42;
+    if (k.hop > 0) {
+      k.hop -= dt;
+      k.y = GROUND - Math.sin(clamp(1 - k.hop / 0.42, 0, 1) * Math.PI) * 34;
     }
     // enemies kill kittens
     for (var q = 0; q < G.monsters.length; q++) {
       var mm = G.monsters[q];
       if (Math.abs(mm.wx - k.wx) < mm.r + 14 && mm.cd <= 0 && mm.type !== 'hawk') {
-        mm.cd = 1.6;
+        mm.cd = 2.0;
         killKitten(k, 'hit');
         break;
       }
@@ -567,6 +573,12 @@ function updateFemales(dt) {
       fe.belly = Math.min(1, fe.growT / C.birth.grow);
       if (fe.growT >= C.birth.grow && fe.state === 'following') {
         fe.state = 'birthing'; fe.babyT = 0; fe.babies = 0; fe.contraction = 0;
+        var pool = KITTEN_COLORS.filter(function (c) { return c !== fe.color && c !== '#e8933c'; });
+        fe.babyColors = [];
+        for (var bi = 0; bi < C.birth.babies; bi++) {
+          var pickI = Math.floor(Math.random() * pool.length);
+          fe.babyColors.push(pool.splice(pickI, 1)[0]);
+        }
         G.shake = 0.4;
       }
     } else if (fe.state === 'birthing') {
@@ -578,7 +590,7 @@ function updateFemales(dt) {
           fe.babyT = C.birth.gap;
           fe.contraction = 0.18;
           G.shake = 0.25;
-          addKitten(fe.color);
+          addKitten(fe.babyColors && fe.babyColors[fe.babies - 1] ? fe.babyColors[fe.babies - 1] : fe.color);
           heartBurst(fe.wx, GROUND - 60, 3);
           SFX.pop();
         } else {
