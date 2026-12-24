@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%238ed1e8'/%3E%3Ccircle cx='32' cy='36' r='17' fill='%23e8933c'/%3E%3Cpath d='M18 24l6 10-12-2z' fill='%23e8933c'/%3E%3Cpath d='M46 24l-6 10 12-2z' fill='%23e8933c'/%3E%3Ccircle cx='26' cy='34' r='2.6' fill='%232b2118'/%3E%3Ccircle cx='38' cy='34' r='2.6' fill='%232b2118'/%3E%3C/svg%3E">
+<meta http-equiv="cache-control" content="no-cache">
 <meta name="theme-color" content="#123">
 <title>جيش القطط</title>
 <meta name="description" content="لعبة جيش القطط: قط بيكبر بأولاده، جيشه بيهجم لوحده، وكل قطة بتموت بتقوّيه.">
@@ -22,13 +23,14 @@ canvas{display:block;width:100%;height:100%;background:#8ecae6}
   font-weight:700;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
 .icon:active{transform:scale(.94)}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:14px;background:rgba(8,20,32,.82);padding:20px 26px;text-align:center;pointer-events:auto;overflow:auto}
+  gap:14px;background:rgba(8,20,32,.82);padding:20px 60px;text-align:center;pointer-events:auto;overflow:auto;
+  max-width:100%;box-sizing:border-box}
 .hidden{display:none!important}
-.screen h1{font-size:58px;letter-spacing:-1px;line-height:1.1;text-shadow:0 4px 0 rgba(0,0,0,.35)}
+.screen h1{font-size:58px;letter-spacing:-1px;line-height:1.1;text-shadow:0 4px 0 rgba(0,0,0,.35);max-width:100%;overflow-wrap:break-word}
 .screen h2{font-size:44px}
-.screen p{font-size:21px;line-height:1.55;color:#dbe9f4;max-width:760px}
+.screen p{font-size:21px;line-height:1.55;color:#dbe9f4;max-width:760px;overflow-wrap:break-word}
 .screen .big{font-size:26px;color:#ffd166;font-weight:700}
-.screen .hint{font-size:18px;color:#9fb6c8;line-height:1.7;max-width:1100px}
+.screen .hint{font-size:18px;color:#9fb6c8;line-height:1.7;max-width:1100px;overflow-wrap:break-word}
 .screen .stats{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;margin:6px 0}
 .screen .stat{background:rgba(255,255,255,.08);border-radius:14px;padding:12px 20px;min-width:120px}
 .screen .stat b{display:block;font-size:30px;color:#ffd166}
