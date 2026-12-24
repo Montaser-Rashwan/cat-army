@@ -1146,10 +1146,13 @@ function wireUI() {
 var lastT = 0, timeScale = 1;
 function loop(now) {
   if (!lastT) lastT = now;
-  var dt = Math.min(0.05, (now - lastT) / 1000) * timeScale;
+  var dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
-  if (G && (G.mode === 'play' || G.mode === 'over' || G.mode === 'clear')) update(dt);
-  else updateParticles(dt);
+  var steps = timeScale | 0; if (steps < 1) steps = 1; if (steps > 8) steps = 8;
+  for (var i = 0; i < steps; i++) {
+    if (G && (G.mode === 'play' || G.mode === 'over' || G.mode === 'clear')) update(dt);
+    else updateParticles(dt);
+  }
   render();
   requestAnimationFrame(loop);
 }
