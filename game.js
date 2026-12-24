@@ -43,7 +43,7 @@ function T(k) { return (STR[LANG] && STR[LANG][k]) || STR.ar[k] || k; }
 
 // ---------------------------------------------------------------- save
 var SAVE_KEY = 'catArmySave1';
-var save = { level: 1, best: 0, muted: false, lang: null };
+var save = { level: 1, best: 0, muted: false, lang: null, power: 0, army: null };
 function loadSave() {
   try {
     var raw = localStorage.getItem(SAVE_KEY);
@@ -168,7 +168,7 @@ var PALETTE = {
 
 // ---------------------------------------------------------------- state
 var G = null;
-function newState(level, carryPower) {
+function newState(level, carryPower, carry) {
   var def = LEVELS[clamp(level - 1, 0, LEVELS.length - 1)];
   var waves = [], d;
   for (d = 2400; d < def.len - 1400; d += def.waveGap) {
@@ -191,11 +191,27 @@ function newState(level, carryPower) {
     stats: { born: 0, lost: 0, mice: 0 }, shake: 0, flash: 0, growPulse: 0,
     checkpoint: { dist: 0, power: power, kittens: 0 },
     gateX: def.len, gateShown: false, clearT: 0, birthCount: 0, femaleCd: 0,
-    mateT: 0, mateWith: null, levelStartPower: power
+    mateT: 0, mateWith: null, levelStartPower: power, carryOut: null
   };
+  if (carry && carry.kittens && carry.kittens.length) {
+    for (var ci = 0; ci < carry.kittens.length; ci++) {
+      var ck = makeKitten(-40 * (ci + 1), carry.kittens[ci], ci);
+      ck.grace = 1.5;
+      st.kittens.push(ck);
+    }
+  }
+  if (carry && carry.mother) {
+    var cf = makeFemale(0);
+    cf.color = carry.mother.color;
+    cf.state = 'following';
+    cf.belly = carry.mother.belly || 0;
+    cf.growT = cf.belly * C.birth.grow;
+    st.females.push(cf);
+  }
   return st;
 }
 
+function maxKittens(level) { return C.kitten.max + (level - 1) * 12; }
 function fatherScale(f) { return 1 + Math.min(C.growth.sizeCap, f.power * C.growth.sizeStep); }
 function fatherDamage(f) { return C.fatherDmg + f.power * C.growth.dmgStep; }
 function fatherReach(f) { return C.fatherReach * (1 + f.power * C.growth.reachStep); }
@@ -584,7 +600,7 @@ function updateFemales(dt) {
         fe.state = 'mating';
         heartBurst(fe.wx, GROUND - 120, 10);
         SFX.birth();
-        G.checkpoint = { dist: fe.wx, power: f.power, kittens: G.kittens.length };
+        G.checkpoint = { dist: fe.wx, power: f.power, kittens: G.kittens.length, colors: G.kittens.map(function (k) { return k.color; }) };
       }
     } else if (fe.state === 'mating') {
       // waits for mateT
@@ -631,7 +647,7 @@ function updateFemales(dt) {
 }
 
 function addKitten(color) {
-  if (G.kittens.length >= C.kitten.max) { gainPower(1); return; }
+  if (G.kittens.length >= maxKittens(G.level)) { gainPower(1); return; }
   var k = makeKitten(G.father.wx - 60, color, G.kittens.length);
   k.grace = 2.5;
   G.kittens.push(k);
@@ -662,7 +678,16 @@ function levelClear() {
   G.father.hitFlash = 0;
   G.mode = 'clear';
   SFX.clear();
+  var mom = null;
+  for (var i = 0; i < G.females.length; i++) {
+    var f = G.females[i];
+    if (f.state === 'following' || f.state === 'birthing') { mom = { color: f.color, belly: f.belly }; break; }
+  }
+  G.carryOut = { kittens: G.kittens.map(function (k) { return k.color; }), mother: mom };
   save.best = Math.max(save.best, G.level);
+  save.level = Math.min(LEVELS.length, G.level + 1);
+  save.power = G.father.power;
+  save.army = G.carryOut;
   writeSave();
   showClear();
 }
@@ -942,7 +967,7 @@ function drawHUD() {
   ctx.fillStyle = '#fff';
   ctx.strokeStyle = 'rgba(20,30,40,.55)'; ctx.lineWidth = 6;
   var armyX = LANG === 'ar' ? W - 40 : 40;
-  var label = T('army') + ' ' + G.kittens.length + '/' + C.kitten.max;
+  var label = T('army') + ' ' + G.kittens.length + '/' + maxKittens(G.level);
   ctx.strokeText(label, armyX, 110); ctx.fillText(label, armyX, 110);
   // power
   var pw = 'قوة ' + f.power;
@@ -1158,11 +1183,12 @@ function restartCheckpoint() {
   G.dist = cp.dist;
   G.cam = G.dist - 360;
   G.father.wx = G.dist;
-  G.checkpoint = { dist: cp.dist, power: cp.power, kittens: cp.kittens };
+  G.checkpoint = { dist: cp.dist, power: cp.power, kittens: cp.kittens, colors: cp.colors };
   for (var i = 0; i < G.waves.length; i++) if (G.waves[i].at <= cp.dist) G.waves[i].done = true;
   for (var j = 0; j < G.femaleEvents.length; j++) if (G.femaleEvents[j].at <= cp.dist) G.femaleEvents[j].spawned = true;
   for (var k = 0; k < cp.kittens; k++) {
-    G.kittens.push(makeKitten(G.father.wx - 40 * (k + 1), KITTEN_COLORS[k % KITTEN_COLORS.length], k));
+    var col = (cp.colors && cp.colors[k]) ? cp.colors[k] : KITTEN_COLORS[k % KITTEN_COLORS.length];
+    G.kittens.push(makeKitten(G.father.wx - 40 * (k + 1), col, k));
   }
   hideScreens();
 }
@@ -1179,15 +1205,21 @@ function showFatal(e) {
 }
 function startSafely() {
   if (G && (G.mode === 'play' || G.mode === 'pause')) return;
-  try { startGame(save.level || 1, 0); } catch (e) { showFatal(e); }
+  try { startGame(save.level || 1, save.power || 0, save.army || null); } catch (e) { showFatal(e); }
 }
 function wireUI() {
   el('btnStart').addEventListener('click', startSafely);
   el('btnStart').addEventListener('pointerup', startSafely);
   el('btnStart').addEventListener('touchend', startSafely);
   el('btnNext').addEventListener('click', function () {
-    if (G.level >= LEVELS.length) { save.level = 1; writeSave(); startGame(1, 0); }
-    else { save.level = G.level + 1; writeSave(); startGame(G.level + 1, G.father.power); }
+    if (G.level >= LEVELS.length) {
+      save.level = 1; save.power = 0; save.army = null; writeSave();
+      startGame(1, 0, null);
+    } else {
+      var carry = G.carryOut || { kittens: G.kittens.map(function (k) { return k.color; }), mother: null };
+      save.level = G.level + 1; save.power = G.father.power; save.army = carry; writeSave();
+      startGame(G.level + 1, G.father.power, carry);
+    }
   });
   el('btnRetry').addEventListener('click', function () { restartCheckpoint(); });
   el('btnResume').addEventListener('click', togglePause);
@@ -1246,7 +1278,8 @@ function init() {
 // small read/helper surface used to check the build end to end
 window.CatArmy = {
   get state() { return G; },
-  start: function (n, carry) { startGame(n || 1, carry || 0); },
+  start: function (n, carry, army) { startGame(n || 1, carry || 0, army || null); },
+  get cap() { return G ? maxKittens(G.level) : 0; },
   giveKittens: function (n) { for (var i = 0; i < n; i++) addKitten(pick(KITTEN_COLORS)); },
   setPower: function (p) { if (G) applyPower(G.father, p); },
   spawn: function (type) { if (G) G.monsters.push(makeMonster(type, G.dist + 500)); },
