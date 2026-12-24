@@ -62,8 +62,6 @@ function fit() {
   stage.style.width = W + 'px';
   stage.style.height = H + 'px';
   stage.style.transform = 'scale(' + s + ')';
-  var portrait = vh > vw && vw < 900;
-  document.getElementById('rotate').classList.toggle('hidden', !portrait);
 }
 window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', function () { setTimeout(fit, 120); });
@@ -1126,8 +1124,6 @@ function applyLang() {
   el('pTitle').textContent = T('paused');
   el('btnResume').textContent = T('resume');
   el('pBest').textContent = T('best') + ': ' + save.best;
-  el('rTitle').firstChild.textContent = T('rotate');
-  el('rSub').textContent = T('rotateSub');
   el('btnLang').textContent = LANG === 'ar' ? 'EN' : 'ع';
   el('btnSound').style.opacity = muted ? 0.45 : 1;
 }
