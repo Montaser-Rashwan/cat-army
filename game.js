@@ -96,7 +96,8 @@ var SFX = {
   roar: function () { beep(140, 0.35, 'sawtooth', 0.07, 90); },
   hurt: function () { beep(220, 0.22, 'square', 0.07, 110); },
   clear: function () { beep(660, 0.12, 'sine', 0.07, 880); setTimeout(function () { beep(880, 0.18, 'sine', 0.07, 1180); }, 130); },
-  power: function () { beep(1000, 0.12, 'sine', 0.05, 1500); }
+  power: function () { beep(1000, 0.12, 'sine', 0.05, 1500); },
+  chomp: function () { beep(240, 0.07, 'square', 0.07, 90); setTimeout(function () { beep(180, 0.06, 'square', 0.05, 70); }, 70); }
 };
 
 // ---------------------------------------------------------------- input
@@ -177,6 +178,8 @@ function newState(level, carryPower) {
   var females = def.females.map(function (x) { return { at: x, spawned: false }; });
   var spikes = [];
   for (d = 1400; d < def.len - 900; d += rand(620, 1150)) spikes.push({ wx: d, w: rand(52, 92) });
+  var mice = [];
+  for (d = 900; d < def.len - 500; d += rand(760, 1250)) mice.push({ wx: d, eaten: false, t: rand(0, 6) });
   var power = Math.round((carryPower || 0) * 0.5);
   var hearts = 5 + Math.floor(power / 10);
   var st = {
@@ -184,9 +187,9 @@ function newState(level, carryPower) {
     time: 0, dist: 0, cam: -360, speed: C.runSpeed,
     father: { wx: 0, y: GROUND, vy: 0, onGround: true, hp: hearts * 20, maxHp: hearts * 20,
               power: power, atkCd: 0, invuln: 0, dive: false, anim: 0, hitFlash: 0, dazed: 0 },
-    kittens: [], monsters: [], females: [], particles: [], spikes: spikes, pops: [],
+    kittens: [], monsters: [], females: [], particles: [], spikes: spikes, mice: mice, pops: [],
     waves: waves, femaleEvents: females, armyMode: 'free',
-    stats: { born: 0, lost: 0 }, shake: 0, flash: 0, growPulse: 0,
+    stats: { born: 0, lost: 0, mice: 0 }, shake: 0, flash: 0, growPulse: 0,
     checkpoint: { dist: 0, power: power, kittens: 0 },
     gateX: def.len, gateShown: false, clearT: 0, birthCount: 0, femaleCd: 0,
     mateT: 0, mateWith: null, levelStartPower: power
@@ -280,8 +283,7 @@ function killKitten(k, reason) {
   if (!k.alive) return;
   k.alive = false;
   var i = G.kittens.indexOf(k); if (i >= 0) G.kittens.splice(i, 1);
-  puff(k.wx, GROUND, k.color, 7);
-  star(k.wx, GROUND - 30, '#fff3c4', 2);
+  puff(k.wx, GROUND, k.color, 9);
   SFX.poof();
   G.stats.lost++;
   gainPower(1);
@@ -320,6 +322,7 @@ function update(dt) {
     updateMonsters(dt);
     updateFemales(dt);
     updateSpawns();
+    updateMice(dt);
     if (G.dist >= G.gateX) levelClear();
   }
   updateParticles(dt);
@@ -351,12 +354,31 @@ function updateSpawns() {
   G.femaleCd = Math.max(0, G.femaleCd - 0.016);
 }
 
+function updateMice(dt) {
+  var f = G.father;
+  for (var i = 0; i < G.mice.length; i++) {
+    var m = G.mice[i];
+    m.t += dt;
+    if (m.eaten) continue;
+    if (Math.abs(m.wx - f.wx) < 42 && f.y > GROUND - 110) {
+      m.eaten = true;
+      G.stats.mice++;
+      f.hp = Math.min(f.maxHp, f.hp + 10);
+      f.chew = 0.55;
+      SFX.chomp();
+      puff(m.wx, GROUND - 10, '#9a9aa5', 4, 60);
+      popText(m.wx, GROUND - 110, LANG === 'ar' ? '+فأر' : '+mouse', '#ffd166');
+    }
+  }
+}
+
 function updateFather(dt) {
   var f = G.father;
   f.anim += dt;
   f.atkCd = Math.max(0, f.atkCd - dt);
   f.invuln = Math.max(0, f.invuln - dt);
   f.hitFlash = Math.max(0, f.hitFlash - dt * 3);
+  f.chew = Math.max(0, (f.chew || 0) - dt);
   if (f.dazed > 0) {
     f.dazed -= dt;
     if (f.dazed <= 0) f.dazed = 0;
@@ -636,6 +658,9 @@ function updateParticles(dt) {
 
 function levelClear() {
   if (G.mode !== 'play') return;
+  if (G.father.hp <= 0 || G.father.dazed > 0) return;
+  G.father.dazed = 0;
+  G.father.hitFlash = 0;
   G.mode = 'clear';
   SFX.clear();
   save.best = Math.max(save.best, G.level);
@@ -717,9 +742,14 @@ function drawCat(x, feetY, s, color, o) {
     ctx.beginPath(); ctx.arc(hx - 2 * s, hy - 4 * s, 3.4 * s, 0, 6.283); ctx.fill();
     ctx.beginPath(); ctx.arc(hx + 13 * s, hy - 4 * s, 3.4 * s, 0, 6.283); ctx.fill();
   }
-  ctx.beginPath(); ctx.moveTo(hx + 6 * s, hy + 8 * s);
-  ctx.lineTo(hx + 12 * s, hy + 8 * s); ctx.lineTo(hx + 9 * s, hy + 12 * s); ctx.closePath();
-  ctx.fillStyle = '#e8798f'; ctx.fill();
+  if (o.chew > 0) {
+    ctx.beginPath(); ctx.ellipse(hx + 9 * s, hy + 11 * s, 7 * s, 5 * s, 0, 0, 6.283);
+    ctx.fillStyle = '#8a3b4d'; ctx.fill(); outline(lw * 0.6);
+  } else {
+    ctx.beginPath(); ctx.moveTo(hx + 6 * s, hy + 8 * s);
+    ctx.lineTo(hx + 12 * s, hy + 8 * s); ctx.lineTo(hx + 9 * s, hy + 12 * s); ctx.closePath();
+    ctx.fillStyle = '#e8798f'; ctx.fill();
+  }
   // whiskers
   ctx.strokeStyle = 'rgba(43,33,24,.5)'; ctx.lineWidth = 1.6 * s;
   for (var w = -1; w <= 1; w++) {
@@ -860,6 +890,25 @@ function drawSpikes() {
   }
 }
 
+function drawMice() {
+  for (var i = 0; i < G.mice.length; i++) {
+    var m = G.mice[i], px = sx(m.wx);
+    if (m.eaten || px < -60 || px > W + 60) continue;
+    var wig = Math.sin(m.t * 6) * 2;
+    ctx.save();
+    ctx.translate(px, GROUND - 2);
+    ctx.beginPath(); ctx.ellipse(-14, -8, 10, 2.5, -0.3 + wig * 0.06, 0, 6.283);
+    ctx.strokeStyle = '#6b6b75'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, -9, 15, 9, 0, 0, 6.283);
+    ctx.fillStyle = '#a8a8b3'; ctx.fill(); outline(2.5);
+    ctx.beginPath(); ctx.arc(6, -14, 6, 0, 6.283); ctx.fillStyle = '#b8b8c3'; ctx.fill(); outline(2);
+    ctx.beginPath(); ctx.arc(3, -21, 4.5, 0, 6.283); ctx.fillStyle = '#d0b0b8'; ctx.fill(); outline(1.8);
+    ctx.fillStyle = '#2b2118';
+    ctx.beginPath(); ctx.arc(8, -15, 1.8, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawGate() {
   var gx = sx(G.gateX);
   if (gx < -200 || gx > W + 200) return;
@@ -901,6 +950,8 @@ function drawHUD() {
   if (LANG === 'en') pw = 'power ' + f.power;
   ctx.font = '700 24px system-ui, Segoe UI, Tahoma, sans-serif';
   ctx.strokeText(pw, armyX, 146); ctx.fillText(pw, armyX, 146);
+  var mx = (LANG === 'ar' ? 'فئران ' : 'mice ') + G.stats.mice;
+  ctx.strokeText(mx, armyX, 180); ctx.fillText(mx, armyX, 180);
   // progress bar
   var bw = 420, bx = (W - bw) / 2, by = 26;
   ctx.fillStyle = 'rgba(12,28,42,.35)';
@@ -954,6 +1005,7 @@ function render() {
   if (G.shake > 0) ctx.translate(rand(-1, 1) * 10 * G.shake, rand(-1, 1) * 10 * G.shake);
   drawBackground();
   drawSpikes();
+  drawMice();
   drawGate();
   // females
   for (var i = 0; i < G.females.length; i++) {
@@ -992,7 +1044,7 @@ function render() {
   var f = G.father, fs = fatherScale(f), fx2 = sx(f.wx);
   if (f.invuln > 0 && Math.floor(f.invuln * 20) % 2 === 0) ctx.globalAlpha = 0.55;
   drawCat(fx2, f.y, fs, f.hitFlash > 0 ? '#ffb3b3' : '#e8933c',
-    { phase: f.anim, air: !f.onGround, dive: f.dive, stripes: true, dazed: f.dazed > 0 });
+    { phase: f.anim, air: !f.onGround, dive: f.dive, stripes: true, chew: f.chew || 0, dazed: f.dazed > 0 && G.mode !== 'clear' });
   ctx.globalAlpha = 1;
   // particles
   for (var p = 0; p < G.particles.length; p++) {
