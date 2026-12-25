@@ -1155,8 +1155,8 @@ function applyLang() {
 function hideScreens() {
   ['scrStart', 'scrClear', 'scrOver', 'scrPause'].forEach(function (id) { el(id).classList.add('hidden'); });
 }
-function startGame(level, carry) {
-  G = newState(level, carry || 0);
+function startGame(level, carry, army) {
+  G = newState(level, carry || 0, army || null);
   hideScreens();
   audioOn();
 }
