@@ -56,7 +56,7 @@ function startLevel(levelIndex, endless) {
 function fatherSpeed() {
   const f = G.father;
   if (!f || G.arena || f.dazed > 0) return 0;
-  const stumble = f.stumble > 0 ? 0.25 : 1;
+  const stumble = (f.stumble > 0 && f.onGround) ? 0.25 : 1;
   return RUN_SPEED * (1 + Math.min(0.15, 0.005 * f.power)) * stumble;
 }
 
@@ -195,6 +195,7 @@ function updateFather(dt) {
   else if (f.onGround && fatherSpeed() > 10) f.stuckT = (f.stuckT || 0) + dt;
   if (f.stuckT > 0.85 && f.onGround && !f.dazed) {
     f.stuckT = 0;
+    f.stumble = 0;
     f.vy = -JUMP_V;
     f.onGround = false;
     f.jumping = true;
